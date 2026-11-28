@@ -173,13 +173,19 @@ check "prog:buttons" "each of the Lynx's 9 keys, held alone, is the Lynx's own b
 	[ "$(awk '{printf "%s ", $2}' "$work/buttons.txt")" = "128/0 64/0 32/0 16/0 1/0 2/0 8/0 4/0 0/1 " ]
 
 # Up, Down, Left and Right held together from frame 60: with Allow Opposite
-# Directions off (the default) the game reads Up and Left, on it reads all four
+# Directions off the game reads Up and Left, on (the default since
+# 2026-11-28, issue 670) it reads all four
 folder op '{"allowOpposite":true}' "$progs/testprog.o"
-nat opoff t --frames 100 --press 0:60:10 --press 1:60:10 --press 2:60:10 --press 3:60:10 --dump-domain RAM "$work/opoff.ram"
+folder opno '{"allowOpposite":false}' "$progs/testprog.o"
+nat opoff opno --frames 100 --press 0:60:10 --press 1:60:10 --press 2:60:10 --press 3:60:10 --dump-domain RAM "$work/opoff.ram"
 nat opon op --frames 100 --press 0:60:10 --press 1:60:10 --press 2:60:10 --press 3:60:10 --dump-domain RAM "$work/opon.ram"
-nat opheld t --frames 100 --press 1:50:30 --press 0:60:10 --dump-domain RAM "$work/opheld.ram"
+nat opheld opno --frames 100 --press 1:50:30 --press 0:60:10 --dump-domain RAM "$work/opheld.ram"
+nat opdef t --frames 100 --press 0:60:10 --press 1:60:10 --press 2:60:10 --press 3:60:10 --dump-domain RAM "$work/opdef.ram"
 check "prog:opposite" "all four directions held: with Allow Opposite Directions off the program reads Up and Left ($(r "$work/opoff.ram" joySeen)), on it reads all four ($(r "$work/opon.ram" joySeen)); Down held first and then Up too, off, stays Down ($(r "$work/opheld.ram" joySeen))" \
 	[ "$(r "$work/opoff.ram" joySeen) $(r "$work/opon.ram" joySeen) $(r "$work/opheld.ram" joySeen)" = "160 240 64" ]
+opdefault=$(python3 -c 'import json,sys; print(next(s["default"] for s in json.load(open(sys.argv[1]))["settings"] if s["name"] == "allowOpposite"))' "$root/waterbox/waterbox.config" 2> /dev/null)
+check "prog:opposite-default" "Allow Opposite Directions is on by default (issue 670): the package's default is $opdefault, and a run that names no value reads all four directions ($(r "$work/opdef.ram" joySeen))" \
+	[ "$opdefault $(r "$work/opdef.ram" joySeen)" = "True 240" ]
 
 nat lag q --frames 300 --report 100
 check "prog:lag" "a frame is a lag frame when the program did not read the controls: the program that reads them every frame has $(field "$work/idle.out" lag) in 300 (the two before it starts its loop), its twin that never does $(field "$work/lag.out" lag)" \

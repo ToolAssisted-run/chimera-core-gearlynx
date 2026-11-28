@@ -345,7 +345,7 @@ ECL_EXPORT int Init(void)
 	setting("machine", v, sizeof v, "lynx");
 	g_count = !strcmp(v, "link2") ? 2 : !strcmp(v, "link3") ? 3 : !strcmp(v, "link4") ? 4 : 1;
 	g_link = g_count > 1;
-	g_allowOpposite = wbx_setting_bool("allowOpposite", 0) != 0;
+	g_allowOpposite = wbx_setting_bool("allowOpposite", 1) != 0;
 	for (int i = 0; i < g_count; i++)
 		if (!load_lynx(i))
 			return 0;
@@ -419,7 +419,7 @@ static bool pressed(int button, bool &wasHeld)
  * Gearlynx turns the directions with the picture when it presses them (and
  * for a left-handed player), so releasing all four first leaves nothing
  * pressed under an old turn. With Allow Opposite Directions off (upstream's
- * default), Up with Down and Left with Right are not passed on together:
+ * default; this core's is on, issue 670), Up with Down and Left with Right are not passed on together:
  * the one held last frame wins, else Up and Left, as upstream's libretro
  * core filters them. */
 static void set_keys(int i, const bool *held)

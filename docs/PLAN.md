@@ -390,3 +390,16 @@ behind P1, 4,000 frames, native and sandbox the same 40 digests:
 
 No match was played to its end, and three or four Lynxes were not tried
 with a game.
+
+## Allow opposite directions is on by default (user-decided, 2026-11-28, issue 670)
+
+The setting that lets Up with Down and Left with Right reach the game together
+(allowOpposite) is now on by default; it was off, upstream's default. A run that
+names no value (a bare run of the native runner) reads it as on too. The
+reporter's reason: this is a core for tool-assisted runs, where pressing
+opposite directions together often opens bugs, and a person can overlook the
+setting. Projects made in the window record every setting at its value, so a
+project made before keeps the value it had.
+
+Tested: the core's test script, with the new test of the default (broken on
+purpose once: with the default put back to false it fails).

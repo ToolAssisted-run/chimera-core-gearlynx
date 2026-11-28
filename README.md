@@ -40,8 +40,8 @@ New, and not published yet.
   and a Power for each Lynx, and Toggle Link Connection, which pulls the
   cable out and puts it back. Every Lynx uses the same settings and the
   same boot ROM.
-- **Allow Opposite Directions**: off (upstream's default), Up with Down and
-  Left with Right do not reach the game together.
+- **Allow Opposite Directions**: on by default, so Up with Down and Left with
+  Right reach the game together; off, as upstream's default, they do not.
 - **Console**: automatic (what the game's header asks for, else the Lynx
   II), Lynx I or Lynx II.
 - **Rotation**: automatic (the game's header or Gearlynx's list of games),
