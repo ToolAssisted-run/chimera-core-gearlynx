@@ -66,13 +66,16 @@ struct Lynx
 {
 	GearlynxCore *core;
 	char gameName[256];
-	uint32_t raw[kMaxSide * kMaxSide];
 	int16_t audio[GLYNX_AUDIO_BUFFER_SIZE + 16];
 	int width, height;
 	bool powerWasHeld;
 	bool dirOld[4];        /* the directions given last frame, for the filter */
 };
 static Lynx g_lynx[LINK_MAX];
+/* Each Lynx's picture as Gearlynx draws it. Written whole on every frame
+ * drawn and read only to make the picture handed out, so it is in no
+ * savestate (ECL_INVISIBLE), as that picture is not (below). */
+ECL_INVISIBLE static uint32_t g_raw[LINK_MAX][kMaxSide * kMaxSide];
 static LinkUnit g_units[LINK_MAX];
 static int g_count = 1;
 static bool g_link;
@@ -121,8 +124,14 @@ extern "C" void chimera_input_was_read(void)
 
 /* ---- the picture ---------------------------------------------------------------
  * Chimera takes BGRA; Gearlynx draws RGBA bytes. Linked Lynxes' screens are
- * side by side, each in a cell as large as the largest. */
-static uint32_t g_picture[LINK_MAX * kMaxSide * kMaxSide];
+ * side by side, each in a cell as large as the largest.
+ * The picture handed out (GetVideoBgra) is written whole on every frame
+ * drawn, so it is in no savestate (ECL_INVISIBLE). In a state, one stored
+ * after frames run without drawing (a Turbo seek's) held the last picture
+ * drawn before them, and one stored while playing the frame's own: the
+ * machine was the same but the states were not the same bytes (2026-12-11).
+ * Its size is in the state, and is worked out on every frame, drawn or not. */
+ECL_INVISIBLE static uint32_t g_picture[LINK_MAX * kMaxSide * kMaxSide];
 static int g_width = GLYNX_SCREEN_WIDTH, g_height = GLYNX_SCREEN_HEIGHT;
 /* turbo: what the frontend wants now, not part of the machine */
 ECL_INVISIBLE static bool g_render = true;
@@ -363,7 +372,7 @@ ECL_EXPORT int Init(void)
 		for (int i = 0; i < g_count; i++)
 		{
 			g_units[i].core = g_lynx[i].core;
-			g_units[i].frame = (u8 *)g_lynx[i].raw;
+			g_units[i].frame = (u8 *)g_raw[i];
 			g_units[i].audio = g_lynx[i].audio;
 			g_units[i].samples = 0;
 		}
@@ -452,7 +461,9 @@ static void set_keys(int i, const bool *held)
 			l.core->KeyPressed(kGlynxKeys[j]);
 }
 
-static void take_picture(bool *poweredOn)
+/* The picture's size, on every frame: drawn or not, a frame leaves the same
+ * size in the state. */
+static void picture_size(const bool *poweredOn)
 {
 	int cellW = 0, cellH = 0;
 	for (int i = 0; i < g_count; i++)
@@ -468,6 +479,11 @@ static void take_picture(bool *poweredOn)
 	}
 	g_width = cellW * g_count;
 	g_height = cellH;
+}
+
+static void take_picture(void)
+{
+	const int cellW = g_width / g_count, cellH = g_height;
 	if (g_link)
 		memset(g_picture, 0, sizeof(uint32_t) * (size_t)g_width * (size_t)g_height);
 	for (int i = 0; i < g_count; i++)
@@ -477,7 +493,7 @@ static void take_picture(bool *poweredOn)
 		for (int y = 0; y < l.height; y++)
 			for (int x = 0; x < l.width; x++)
 			{
-				const uint32_t p = l.raw[y * l.width + x];
+				const uint32_t p = g_raw[i][y * l.width + x];
 				g_picture[(y0 + y) * g_width + x0 + x] = (p & 0xFF00FF00u) | ((p & 0xFFu) << 16) | ((p >> 16) & 0xFFu);
 			}
 	}
@@ -513,7 +529,7 @@ ECL_EXPORT void FrameAdvance(uint64_t packed)
 			counts[i] = g_units[i].samples;
 	}
 	else
-		g_lynx[0].core->RunToVBlank((u8 *)g_lynx[0].raw, g_lynx[0].audio, &counts[0], nullptr, g_render);
+		g_lynx[0].core->RunToVBlank((u8 *)g_raw[0], g_lynx[0].audio, &counts[0], nullptr, g_render);
 
 	/* the sound: one Lynx's, or every linked one's added together */
 	int most = 0;
@@ -530,8 +546,9 @@ ECL_EXPORT void FrameAdvance(uint64_t packed)
 		g_audio[s] = (int16_t)(sum > 32767 ? 32767 : sum < -32768 ? -32768 : sum);
 	}
 	g_audioFrames = most / 2;
+	picture_size(poweredOn);
 	if (g_render)
-		take_picture(poweredOn);
+		take_picture();
 	update_rate();
 }
 

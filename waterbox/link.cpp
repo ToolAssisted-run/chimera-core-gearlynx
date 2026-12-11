@@ -153,6 +153,10 @@ void link_run_frame(bool render)
 	for (unsigned i = 0; i < g_count; i++)
 	{
 		g_units[i].samples = 0;
+		/* where the Lynx draws, given on every frame: the pointer is in the
+		 * state, and a frame run without drawing must leave what one drawn
+		 * leaves (RenderFrameBuffer gives it only when drawing) */
+		g_units[i].core->GetMikey()->GetLcdScreen()->SetBuffer(g_units[i].frame);
 		running[i] = can_run(g_units[i].core);
 		/* keys pressed for this frame count from its start, as on one
 		 * Lynx (RunToVBlank does this; upstream's link waits a frame) */

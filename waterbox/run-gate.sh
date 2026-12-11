@@ -410,6 +410,15 @@ done
 # ------------------------------------------------- Chimera's engine
 runner="$chimera_root/build/dll/chimera-run"
 package="$chimera_root/build/Cores/gearlynx.chimeraCore"
+# turbo_states <test> <project> <its folder>: Chimera's check that a state
+# stored after frames run without drawing is the one stored after them drawn
+turbo_states() {
+	if "$runner" --project "$2" "$package" --files "$3" --check-turbo-states 100,299 > "$work/turbo.$1.log" 2>&1; then
+		report "$1" PASS "states stored at frames 100 and 299 after frames run undrawn are the drawn ones, byte for byte"
+	else
+		report "$1" FAIL "$(grep "^turbo-states\|turbo states:" "$work/turbo.$1.log" | tr "\n" " ")"
+	fi
+}
 if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 	mkdir -p "$work/proj"
 	cp "$progs/testprog.o" "$work/proj/"
@@ -429,9 +438,13 @@ if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 	lags=$(sed -n 's/^lagFrames=//p' "$work/polls.meta" 2> /dev/null)
 	check "engine:input-polls" "the program's reads of the controls reach Chimera as they happen: ${polls:-none} in 300 frames, ${lags:-?} of them lag frames; the memory is the run's without counting" \
 		sh -c "[ '${polls:-none}' != none ] && [ '${polls:-0}' -ge $(( 300 - ${lags:-300} )) ] && [ '${lags:-300}' -lt 300 ] && cmp -s '$work/polls.ram' '$work/engine.ram'"
+	# a state stored after frames run without drawing, as a Turbo seek runs
+	# them, is the one stored after them drawn (Chimera's turbo states check)
+	turbo_states "engine:turbo-states" "$work/proj/test.chimeraProject" "$work/proj"
 else
 	report "engine:project" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/gearlynx.chimeraCore"
 	report "engine:input-polls" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/gearlynx.chimeraCore"
+	report "engine:turbo-states" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/gearlynx.chimeraCore"
 fi
 if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ] && [ -f "$roms/lynxboot.img" ]; then
 	g="$(ls "$games"/*.lnx 2> /dev/null | head -1)"
@@ -466,8 +479,10 @@ if [ -n "$chimera_root" ] && [ -x "$runner" ] && [ -f "$package" ]; then
 	box elink l2 --frames 300 --press "$p2a":200:101 --press "$cn":150:1 --dump-domain "P2 RAM" "$work/elink-box.p2"
 	check "engine:link" "a project of two linked Lynxes, with P2's A pressed and the cable pulled at frame 150, plays in Chimera's headless runner to the sandbox runner's memory of P2's Lynx (it saw A: $(r "$work/elink.p2" joySeen); its bytes stopped at $(r "$work/elink.p2" linkCount))" \
 		sh -c "cmp -s '$work/elink.p2' '$work/elink-box.p2' && [ '$(r "$work/elink.p2" joySeen)' = 1 ] && [ '$(r "$work/elink.p2" linkCount)' -lt 150 ]"
+	turbo_states "engine:link-turbo-states" "$work/lproj/link.chimeraProject" "$work/lproj"
 else
 	report "engine:link" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/gearlynx.chimeraCore"
+	report "engine:link-turbo-states" SKIP "needs CHIMERA_ROOT with build/dll/chimera-run and build/Cores/gearlynx.chimeraCore"
 fi
 echo
 echo "$ok passed, $failed failed, $skipped skipped"

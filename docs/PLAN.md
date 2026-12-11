@@ -403,3 +403,36 @@ project made before keeps the value it had.
 
 Tested: the core's test script, with the new test of the default (broken on
 purpose once: with the default put back to false it fails).
+
+## 2026-12-11: the picture is in no savestate
+
+With Turbo seek on, Chimera runs the frames of a seek without drawing them
+and stores states on the way. A state stored after such frames was not the
+same bytes as one stored after the same frames drawn, though the machine was
+the same, so TAStudio's check of its stored states called it bad. Chimera's
+check (`chimera-run --check-turbo-states`) named what differed:
+
+- the picture handed out (`g_picture`) and each Lynx's picture as Gearlynx
+  draws it (`raw` in `g_lynx`): written only on frames drawn;
+- with linked Lynxes, the picture's width (`g_width`, worked out only when
+  drawing) and, in each Lynx, the pointer to where it draws (given by
+  `RenderFrameBuffer`, which runs only when drawing).
+
+Both pictures are written whole on every frame drawn and read only to make
+the picture handed out, so they are now `ECL_INVISIBLE`: in no state (each
+Lynx's moved out of `g_lynx` into `g_raw`). The picture's size is worked out
+on every frame, drawn or not, and the link gives each Lynx where to draw at
+the start of every frame. Nothing the game can read changed. A state stored
+while playing (every frame drawn) is smaller: 302766 to 163502 bytes for the
+test program at frame 299, 528046 to 253614 bytes for two linked Lynxes.
+
+`run-gate.sh` runs the check on the test program's project and on the link
+project (`engine:turbo-states`, `engine:link-turbo-states`, frames 100 and
+299), as every core's test script does (Chimera's docs/gates.md). Both
+failed before the change and failed again with the picture put back into the
+state, naming `g_picture`. With the owner's boot ROM, the check also passed
+on APB and Awesome Golf at frames 300, 700 and 1199 (not in CI).
+
+Measured: `run-gate.sh` with `CHIMERA_ROOT` 41 passed, 0 failed, 3 skipped
+(no boot ROM or game in the folders it reads). `run-frontend.sh` 4 passed,
+0 failed, 2 skipped. Chimera's contract tests on this package: 0 failed.
